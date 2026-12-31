@@ -10,6 +10,7 @@ const feedbackEl = document.getElementById("feedback");
 const bannerEl = document.getElementById("banner");
 const bannerTextEl = document.getElementById("bannerText");
 const bannerBtnEl = document.getElementById("bannerBtn");
+const shortcutLabelEl = document.getElementById("shortcutLabel");
 
 let activeTabId = null;
 let currentProtocol = "";
@@ -155,13 +156,23 @@ async function checkTabStatus() {
 }
 
 async function init() {
-  const [stored, tabs, perm] = await Promise.all([
+  const [stored, tabs, perm, commands] = await Promise.all([
     browser.storage.local.get({ globalEnabled: true, disabledHosts: [] }),
     browser.tabs.query({ active: true, currentWindow: true }),
     browser.permissions
       .contains({ origins: ["<all_urls>"] })
       .catch(() => true),
+    browser.commands
+      ? browser.commands.getAll().catch(() => [])
+      : Promise.resolve([]),
   ]);
+
+  const cmd = Array.isArray(commands)
+    ? commands.find((c) => c.name === "force-paste")
+    : null;
+  if (shortcutLabelEl && cmd && cmd.shortcut) {
+    shortcutLabelEl.textContent = cmd.shortcut;
+  }
 
   hasHostPerm = Boolean(perm);
   state.globalEnabled = Boolean(stored.globalEnabled);
