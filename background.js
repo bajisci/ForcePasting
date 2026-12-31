@@ -118,12 +118,21 @@ browser.commands.onCommand.addListener(async (command) => {
 });
 
 browser.runtime.onMessage.addListener((message) => {
-  if (!message || message.type !== "POPUP_FORCE_PASTE") return;
-  return (async () => {
-    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    if (!tab || typeof tab.id !== "number") {
-      return { ok: false, error: "No active tab." };
-    }
-    return forcePasteIntoTab(tab.id, "popup");
-  })();
+  if (!message) return;
+
+  if (message.type === "READ_CLIPBOARD") {
+    return readClipboardText()
+      .then((text) => ({ ok: true, text }))
+      .catch(() => ({ ok: false, text: "" }));
+  }
+
+  if (message.type === "POPUP_FORCE_PASTE") {
+    return (async () => {
+      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+      if (!tab || typeof tab.id !== "number") {
+        return { ok: false, error: "No active tab." };
+      }
+      return forcePasteIntoTab(tab.id, "popup");
+    })();
+  }
 });

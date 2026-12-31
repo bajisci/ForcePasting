@@ -29,6 +29,6 @@ A minimal Firefox extension whose sole purpose is letting you paste text into fi
 
 ### Permanent Install
 Regular Firefox requires extensions to be signed by Mozilla (`addons.mozilla.org` supports free **Unlisted / Self-distributed** signing):
-1. Zip the extension files (`manifest.json`, `background.js`, `unblock.js`, `content.js`, `popup.html`, `popup.css`, `popup.js`, `icons/`).
+1. Zip the extension files (`manifest.json`, `background.js`, `content.js`, `popup.html`, `popup.css`, `popup.js`, `icons/`).
 2. Upload the `.zip` as an unlisted add-on at https://addons.mozilla.org/developers/ to get a signed `.xpi`, then drag the `.xpi` into Firefox.
 3. *(Alternatively, on Firefox Developer Edition or Nightly, you can set `xpinstall.signatures.required` to `false` in `about:config` and install the `.zip` directly.)*
