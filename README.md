@@ -15,8 +15,8 @@ A minimal Firefox extension whose sole purpose is letting you paste text into fi
 
 1. **Normal paste** (`Ctrl+V`, `Cmd+V`, `Shift+Insert`, or right-click → Paste) — works automatically once installed.
 2. **Right-click → Force Paste** — directly inserts clipboard text into the right-clicked field.
-3. **Keyboard shortcut (`Alt+Shift+V`)** — directly inserts clipboard text into the focused field (customizable in `about:addons` → gear icon → *Manage Extension Shortcuts*).
-4. **Toolbar popup** — pause globally, disable on a specific website, or click **Force Paste into Focused Field**.
+3. **Toolbar popup** — pause globally, disable on a specific website, or click **Force Paste into Focused Field**.
+4. **Optional keyboard shortcut** — unbound by default; you can assign your own under `about:addons` → gear icon → *Manage Extension Shortcuts*.
 
 ## How to Load in Firefox
 

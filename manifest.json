@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ForcePaste",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Allows pasting text into fields that normally block it.",
   "icons": {
     "48": "icons/icon.svg",
@@ -44,9 +44,6 @@
   },
   "commands": {
     "force-paste": {
-      "suggested_key": {
-        "default": "Alt+Shift+V"
-      },
       "description": "Force paste clipboard text into the focused field"
     }
   }

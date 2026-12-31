@@ -18,7 +18,6 @@
   let pendingPasteCheck = null;
   let pendingKeyPaste = null;
   let lastContextMenuTarget = null;
-  let lastForcePasteAt = 0;
 
   function getCurrentHost() {
     if (window.location && window.location.hostname) {
@@ -443,38 +442,10 @@
   );
 
   // Watch Ctrl+V / Cmd+V / Shift+Insert without disrupting Firefox's native key pipeline.
-  // Also support Alt+Shift+V directly as a fallback when Firefox's Alt menu bar intercepts commands.
+  // If a page's keydown listener cancels the shortcut so no paste event fires, force-insert clipboard text.
   window.addEventListener(
     "keydown",
     (e) => {
-      const key = (e.key || "").toLowerCase();
-      const isAltShiftV =
-        e.altKey &&
-        e.shiftKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        (key === "v" || e.code === "KeyV");
-
-      if (isAltShiftV) {
-        const el = getEditableTarget(e);
-        if (!el) return;
-        e.preventDefault();
-        const triggeredAt = Date.now();
-        window.setTimeout(async () => {
-          if (lastForcePasteAt >= triggeredAt - 50) return;
-          try {
-            const res = await browser.runtime.sendMessage({ type: "READ_CLIPBOARD" });
-            if (res && typeof res.text === "string" && res.text.length > 0) {
-              lastForcePasteAt = Date.now();
-              insertTextIntoElement(el, res.text);
-            }
-          } catch {
-            // ignore
-          }
-        }, 30);
-        return;
-      }
-
       if (!isEnabledForCurrentSite()) return;
       if (!isPasteShortcut(e)) return;
       const el = getEditableTarget(e);
@@ -702,7 +673,6 @@
       }
 
       if (target) {
-        lastForcePasteAt = Date.now();
         const ok = insertTextIntoElement(target, message.text);
         return Promise.resolve({ ok });
       }
