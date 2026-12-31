@@ -15,16 +15,29 @@ async function setupContextMenu() {
   }
 }
 
+async function hasAllUrlsPermission() {
+  try {
+    return await browser.permissions.contains({ origins: ["<all_urls>"] });
+  } catch {
+    return true;
+  }
+}
+
 async function updateBadge() {
   try {
-    const { globalEnabled = true } = await browser.storage.local.get({
-      globalEnabled: true,
-    });
-    if (globalEnabled) {
-      await browser.action.setBadgeText({ text: "" });
-    } else {
+    const [hasPerm, stored] = await Promise.all([
+      hasAllUrlsPermission(),
+      browser.storage.local.get({ globalEnabled: true }),
+    ]);
+
+    if (!hasPerm) {
+      await browser.action.setBadgeText({ text: "!" });
+      await browser.action.setBadgeBackgroundColor({ color: "#d97706" });
+    } else if (!stored.globalEnabled) {
       await browser.action.setBadgeText({ text: "OFF" });
       await browser.action.setBadgeBackgroundColor({ color: "#6b7280" });
+    } else {
+      await browser.action.setBadgeText({ text: "" });
     }
   } catch {
     // Ignore if action API unavailable
@@ -39,7 +52,7 @@ async function forcePasteIntoTab(tabId, source, frameId = null) {
   let text = "";
   try {
     text = await readClipboardText();
-  } catch (err) {
+  } catch {
     return { ok: false, error: "Could not read clipboard." };
   }
 
@@ -51,10 +64,16 @@ async function forcePasteIntoTab(tabId, source, frameId = null) {
   const options = typeof frameId === "number" ? { frameId } : undefined;
 
   try {
-    await browser.tabs.sendMessage(tabId, payload, options);
-    return { ok: true };
+    const res = await browser.tabs.sendMessage(tabId, payload, options);
+    if (res && res.ok) {
+      return { ok: true };
+    }
+    return { ok: false, error: "Click inside a text field first." };
   } catch {
-    return { ok: false, error: "No editable field found on this page." };
+    return {
+      ok: false,
+      error: "Extension not active on this tab yet — reload the page.",
+    };
   }
 }
 
@@ -73,6 +92,15 @@ browser.storage.onChanged.addListener((changes, areaName) => {
     updateBadge();
   }
 });
+
+if (browser.permissions) {
+  if (browser.permissions.onAdded) {
+    browser.permissions.onAdded.addListener(() => updateBadge());
+  }
+  if (browser.permissions.onRemoved) {
+    browser.permissions.onRemoved.addListener(() => updateBadge());
+  }
+}
 
 browser.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== MENU_ID || !tab || typeof tab.id !== "number") {

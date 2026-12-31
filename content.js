@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  const DISABLED_ATTR = "data-forcepaste-disabled";
+  const INSERTING_ATTR = "data-forcepaste-inserting";
+
   const TEXT_INPUT_TYPES = new Set([
     "",
     "text",
@@ -14,8 +17,6 @@
 
   let globalEnabled = true;
   let disabledHosts = new Set();
-  let isInsertingText = false;
-  let pendingPasteCheck = null;
   let lastContextMenuTarget = null;
 
   function getCurrentHost() {
@@ -40,6 +41,23 @@
     return true;
   }
 
+  function syncStateToMainWorld() {
+    const apply = () => {
+      const root = document.documentElement;
+      if (!root) return false;
+      if (isEnabledForCurrentSite()) {
+        root.removeAttribute(DISABLED_ATTR);
+      } else {
+        root.setAttribute(DISABLED_ATTR, "1");
+      }
+      return true;
+    };
+
+    if (!apply()) {
+      document.addEventListener("DOMContentLoaded", apply, { once: true });
+    }
+  }
+
   function applySettings(data) {
     if (typeof data.globalEnabled === "boolean") {
       globalEnabled = data.globalEnabled;
@@ -49,6 +67,7 @@
         data.disabledHosts.map((h) => String(h).toLowerCase())
       );
     }
+    syncStateToMainWorld();
   }
 
   if (typeof browser !== "undefined" && browser.storage && browser.storage.local) {
@@ -87,63 +106,9 @@
     return Boolean(el && (el.disabled || el.readOnly));
   }
 
-  function isHiddenProxyTextarea(el) {
-    if (!el || el.tagName !== "TEXTAREA") return false;
-    try {
-      if (
-        window.frameElement &&
-        window.frameElement.classList &&
-        window.frameElement.classList.contains("docs-texteventtarget-iframe")
-      ) {
-        return true;
-      }
-    } catch {
-      // Cross-origin frame
-    }
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 8 || rect.height < 8) return true;
-    const style = window.getComputedStyle(el);
-    if (
-      style.opacity === "0" ||
-      style.visibility === "hidden" ||
-      style.pointerEvents === "none"
-    ) {
-      return true;
-    }
-    if (
-      el.closest &&
-      el.closest(".monaco-editor, .CodeMirror, .ace_editor, .xterm")
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  function isStandardInputOrTextarea(el) {
-    if (!el || isDisabledOrReadOnly(el)) return false;
-    if (isTextInput(el)) return true;
-    if (el.tagName === "TEXTAREA" && !isHiddenProxyTextarea(el)) return true;
-    return false;
-  }
-
-  function isOtpLikeInput(el) {
-    return isTextInput(el) && el.maxLength === 1;
-  }
-
-  function isContentEditable(el) {
-    return Boolean(el && el.isContentEditable);
-  }
-
   function isEditable(el) {
-    return isStandardInputOrTextarea(el) || isContentEditable(el);
-  }
-
-  function getContentEditableRoot(el) {
-    let cur = el;
-    while (cur && cur.parentElement && cur.parentElement.isContentEditable) {
-      cur = cur.parentElement;
-    }
-    return cur;
+    if (!el || isDisabledOrReadOnly(el)) return false;
+    return isTextInput(el) || el.tagName === "TEXTAREA" || Boolean(el.isContentEditable);
   }
 
   function getEditableTarget(event) {
@@ -153,29 +118,17 @@
         if (!node) continue;
         const candidate =
           node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-        if (candidate && candidate.nodeType === Node.ELEMENT_NODE && isEditable(candidate)) {
+        if (
+          candidate &&
+          candidate.nodeType === Node.ELEMENT_NODE &&
+          isEditable(candidate)
+        ) {
           return candidate;
         }
       }
     }
     const active = getDeepActiveElement();
     return isEditable(active) ? active : null;
-  }
-
-  function isPasteShortcut(e) {
-    const key = (e.key || "").toLowerCase();
-    const isCtrlOrCmdV =
-      (e.ctrlKey || e.metaKey) &&
-      !e.altKey &&
-      !e.shiftKey &&
-      (key === "v" || e.code === "KeyV");
-    const isShiftInsert =
-      e.shiftKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.altKey &&
-      (e.key === "Insert" || e.code === "Insert");
-    return isCtrlOrCmdV || isShiftInsert;
   }
 
   function normalizeForInput(el, text) {
@@ -194,9 +147,19 @@
         return el.value.slice(el.selectionStart, el.selectionEnd);
       }
     } catch {
-      // selectionStart throws on input types like email/number
+      // ignore
     }
     return "";
+  }
+
+  function setInsertingFlag(active) {
+    const root = document.documentElement;
+    if (!root) return;
+    if (active) {
+      root.setAttribute(INSERTING_ATTR, "1");
+    } else {
+      root.removeAttribute(INSERTING_ATTR);
+    }
   }
 
   function insertTextIntoElement(el, text) {
@@ -209,7 +172,7 @@
       try {
         el.focus();
       } catch {
-        // ignore focus error
+        // ignore
       }
     }
 
@@ -219,29 +182,26 @@
       const selected = getSelectedText(el);
       let inserted = false;
 
-      // 1. Native execCommand("insertText") preserves undo history, handles
-      //    selection & maxLength, and works on email/number inputs.
-      isInsertingText = true;
+      setInsertingFlag(true);
       try {
         inserted = document.execCommand("insertText", false, toInsertRaw);
       } catch {
         inserted = false;
       } finally {
-        isInsertingText = false;
+        setInsertingFlag(false);
       }
 
       if (inserted && (el.value !== before || selected === toInsertRaw)) {
         return true;
       }
 
-      // 2. Fallback: native prototype setter + InputEvent (React/Vue/Angular compatible)
       let start = null;
       let end = null;
       try {
         start = el.selectionStart;
         end = el.selectionEnd;
       } catch {
-        // ignore for unsupported input types
+        // ignore
       }
 
       let toInsert = toInsertRaw;
@@ -296,16 +256,16 @@
       return true;
     }
 
-    if (isContentEditable(el)) {
-      isInsertingText = true;
+    if (el.isContentEditable) {
+      setInsertingFlag(true);
       try {
         if (document.execCommand("insertText", false, text)) {
           return true;
         }
       } catch {
-        // fall through to Range insertion
+        // fall through
       } finally {
-        isInsertingText = false;
+        setInsertingFlag(false);
       }
 
       const selection = window.getSelection();
@@ -334,163 +294,24 @@
   }
 
   // Track right-clicked editable element for the "Force Paste" context menu
-  // and unblock contextmenu on standard inputs when auto-unblock is enabled.
   window.addEventListener(
     "contextmenu",
     (e) => {
-      const el = getEditableTarget(e);
-      lastContextMenuTarget = el;
-      if (!isEnabledForCurrentSite()) return;
-      if (isStandardInputOrTextarea(el)) {
-        e.stopImmediatePropagation();
-      }
+      lastContextMenuTarget = getEditableTarget(e);
     },
     true
   );
 
-  // Unblock Ctrl+V / Cmd+V / Shift+Insert when a site tries to cancel them in keydown/keypress
-  function handleKeyEvent(e) {
-    if (!isEnabledForCurrentSite()) return;
-    if (!isPasteShortcut(e)) return;
-    const el = getEditableTarget(e);
-    if (!el || isHiddenProxyTextarea(el)) return;
-    e.stopImmediatePropagation();
-  }
-
-  window.addEventListener("keydown", handleKeyEvent, true);
-  window.addEventListener("keypress", handleKeyEvent, true);
-
-  // Unblock beforeinput insertFromPaste (and protect our own synthetic insertText)
-  window.addEventListener(
-    "beforeinput",
-    (e) => {
-      if (isInsertingText) {
-        e.stopImmediatePropagation();
-        return;
-      }
-      if (!isEnabledForCurrentSite()) return;
-      if (
-        e.inputType !== "insertFromPaste" &&
-        e.inputType !== "insertFromPasteAsQuotation"
-      ) {
-        return;
-      }
-      const el = getEditableTarget(e);
-      if (isStandardInputOrTextarea(el) && !isOtpLikeInput(el)) {
-        e.stopImmediatePropagation();
-      } else if (pendingPasteCheck && pendingPasteCheck.target === el) {
-        pendingPasteCheck.beforeInputEvent = e;
-      }
-    },
-    true
-  );
-
-  // Unblock paste events in capture phase
-  window.addEventListener(
-    "paste",
-    (e) => {
-      if (!isEnabledForCurrentSite()) return;
-      const el = getEditableTarget(e);
-      if (!el || isHiddenProxyTextarea(el)) return;
-
-      const dt = e.clipboardData;
-      const plainText = dt ? dt.getData("text/plain") : "";
-      const hasFiles = Boolean(dt && dt.files && dt.files.length > 0);
-
-      if (!plainText) return;
-      // Preserve image/file pasting in textareas (e.g. GitHub) and rich editors (e.g. Discord)
-      if (hasFiles && el.tagName !== "INPUT") return;
-
-      // Standard visible <input> and <textarea> (excluding single-char OTP boxes):
-      // Stop page listeners so native paste runs cleanly without page alerts/blocks.
-      if (isStandardInputOrTextarea(el) && !isOtpLikeInput(el)) {
-        const beforeValue = el.value;
-        const selectedText = getSelectedText(el);
-        e.stopImmediatePropagation();
-
-        // Safety net in case something still cancelled default paste
-        window.setTimeout(() => {
-          if (
-            e.defaultPrevented &&
-            el.value === beforeValue &&
-            selectedText !== normalizeForInput(el, plainText)
-          ) {
-            insertTextIntoElement(el, plainText);
-          }
-        }, 0);
-        return;
-      }
-
-      // Single-char OTP inputs and contenteditable editors:
-      // Let legitimate custom handlers run; only force-insert if prevented with no effect.
-      const check = {
-        target: el,
-        beforeInputEvent: null,
-      };
-      pendingPasteCheck = check;
-
-      if (isOtpLikeInput(el)) {
-        const beforeValue = el.value;
-        const selectedText = getSelectedText(el);
-        window.setTimeout(() => {
-          if (pendingPasteCheck === check) pendingPasteCheck = null;
-          const wasPrevented =
-            e.defaultPrevented ||
-            Boolean(check.beforeInputEvent && check.beforeInputEvent.defaultPrevented);
-          if (
-            wasPrevented &&
-            el.value === beforeValue &&
-            selectedText !== normalizeForInput(el, plainText)
-          ) {
-            insertTextIntoElement(el, plainText);
-          }
-        }, 0);
-        return;
-      }
-
-      if (isContentEditable(el)) {
-        const root = getContentEditableRoot(el);
-        const beforeText = root ? root.textContent : "";
-        const selectedText = window.getSelection ? window.getSelection().toString() : "";
-        let mutated = false;
-        let observer = null;
-
-        if (root && typeof MutationObserver === "function") {
-          observer = new MutationObserver(() => {
-            mutated = true;
-          });
-          observer.observe(root, {
-            childList: true,
-            characterData: true,
-            subtree: true,
-          });
-        }
-
-        window.setTimeout(() => {
-          if (observer) observer.disconnect();
-          if (pendingPasteCheck === check) pendingPasteCheck = null;
-          const wasPrevented =
-            e.defaultPrevented ||
-            Boolean(check.beforeInputEvent && check.beforeInputEvent.defaultPrevented);
-          if (
-            wasPrevented &&
-            !mutated &&
-            root &&
-            root.textContent === beforeText &&
-            selectedText !== plainText
-          ) {
-            insertTextIntoElement(el, plainText);
-          }
-        }, 0);
-      }
-    },
-    true
-  );
-
-  // Handle explicit "Force Paste" from context menu, Alt+Shift+V shortcut, or popup button
+  // Respond to popup PING and explicit FORCE_PASTE commands
   if (typeof browser !== "undefined" && browser.runtime && browser.runtime.onMessage) {
     browser.runtime.onMessage.addListener((message) => {
-      if (!message || message.type !== "FORCE_PASTE") return;
+      if (!message) return;
+
+      if (message.type === "PING") {
+        return Promise.resolve({ ok: true });
+      }
+
+      if (message.type !== "FORCE_PASTE") return;
       if (typeof message.text !== "string" || message.text.length === 0) return;
 
       if (message.source === "command" && !document.hasFocus()) {

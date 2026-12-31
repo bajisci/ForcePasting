@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ForcePaste",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Allows pasting text into fields that normally block it.",
   "icons": {
     "48": "icons/icon.svg",
@@ -22,16 +22,28 @@
     "clipboardRead",
     "activeTab"
   ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
     "scripts": ["background.js"]
   },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
+      "js": ["unblock.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["<all_urls>"],
       "js": ["content.js"],
       "run_at": "document_start",
       "all_frames": true,
-      "match_about_blank": true
+      "match_about_blank": true,
+      "world": "ISOLATED"
     }
   ],
   "action": {
