@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ForcePaste Test Page</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 720px;
+      margin: 32px auto;
+      padding: 0 16px;
+      line-height: 1.5;
+      color: #111827;
+      background: #f9fafb;
+    }
+    h1 { margin-bottom: 4px; }
+    p.intro { color: #4b5563; margin-top: 0; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    input, textarea, .ce {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font: inherit;
+      background: #fff;
+    }
+    .ce {
+      min-height: 44px;
+    }
+    .otp-row {
+      display: flex;
+      gap: 8px;
+    }
+    .otp-row input {
+      width: 44px;
+      text-align: center;
+      font-size: 18px;
+    }
+    .hint {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>ForcePaste Test Page</h1>
+  <p class="intro">Copy any text (e.g. <code>123456</code> or <code>hello@example.com</code>) and try pasting into each field below.</p>
+
+  <div class="card">
+    <label for="f1">1. Inline onpaste=&quot;return false&quot; + oncontextmenu=&quot;return false&quot;</label>
+    <input id="f1" type="email" placeholder="Confirm email..." onpaste="return false;" oncontextmenu="return false;">
+  </div>
+
+  <div class="card">
+    <label for="f2">2. Password field with paste listener (preventDefault + alert)</label>
+    <input id="f2" type="password" placeholder="Confirm password...">
+  </div>
+
+  <div class="card">
+    <label for="f3">3. Keydown Ctrl+V / Cmd+V / Shift+Insert blocker</label>
+    <input id="f3" type="text" placeholder="Ctrl+V is blocked by keydown listener...">
+  </div>
+
+  <div class="card">
+    <label for="f4">4. beforeinput (insertFromPaste) blocker</label>
+    <textarea id="f4" rows="2" placeholder="beforeinput insertFromPaste is blocked..."></textarea>
+  </div>
+
+  <div class="card">
+    <label>5. Blocked contenteditable field</label>
+    <div id="f5" class="ce" contenteditable="true"></div>
+    <div class="hint">Blocks paste with e.preventDefault() and does not insert text.</div>
+  </div>
+
+  <div class="card">
+    <label>6. Blocked input inside Shadow DOM</label>
+    <div id="shadowHost"></div>
+  </div>
+
+  <div class="card">
+    <label>7. Blocked input inside iframe</label>
+    <iframe id="iframeTest" style="width:100%;height:56px;border:0;" srcdoc="<!DOCTYPE html><body style='margin:0;font-family:sans-serif'><input style='width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:6px' placeholder='Iframe input with onpaste=return false' onpaste='return false'></body>"></iframe>
+  </div>
+
+  <div class="card">
+    <label>8. Control test: Legitimate 6-digit OTP auto-split (paste &quot;123456&quot;)</label>
+    <div class="otp-row" id="otpRow">
+      <input type="text" maxlength="1" aria-label="Digit 1">
+      <input type="text" maxlength="1" aria-label="Digit 2">
+      <input type="text" maxlength="1" aria-label="Digit 3">
+      <input type="text" maxlength="1" aria-label="Digit 4">
+      <input type="text" maxlength="1" aria-label="Digit 5">
+      <input type="text" maxlength="1" aria-label="Digit 6">
+    </div>
+    <div class="hint">Should still split &quot;123456&quot; across all 6 boxes cleanly.</div>
+  </div>
+
+  <script>
+    // 2. paste listener with preventDefault + alert
+    document.getElementById("f2").addEventListener("paste", (e) => {
+      e.preventDefault();
+      alert("Site blocked pasting!");
+    });
+
+    // 3. keydown shortcut blocker
+    document.getElementById("f3").addEventListener("keydown", (e) => {
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") || (e.shiftKey && e.key === "Insert")) {
+        e.preventDefault();
+      }
+    });
+
+    // 4. beforeinput blocker
+    document.getElementById("f4").addEventListener("beforeinput", (e) => {
+      if (e.inputType === "insertFromPaste") {
+        e.preventDefault();
+      }
+    });
+
+    // 5. contenteditable blocker
+    document.getElementById("f5").addEventListener("paste", (e) => {
+      e.preventDefault();
+    });
+
+    // 6. Shadow DOM blocker
+    const shadow = document.getElementById("shadowHost").attachShadow({ mode: "open" });
+    const shadowInput = document.createElement("input");
+    shadowInput.placeholder = "Shadow DOM input blocking paste...";
+    shadowInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font:inherit;";
+    shadowInput.addEventListener("paste", (e) => e.preventDefault());
+    shadow.appendChild(shadowInput);
+
+    // 8. Legitimate OTP split handler
+    const otpInputs = Array.from(document.querySelectorAll("#otpRow input"));
+    otpInputs.forEach((input, idx) => {
+      input.addEventListener("paste", (e) => {
+        const text = (e.clipboardData || window.clipboardData).getData("text/plain").replace(/\D/g, "");
+        if (!text) return;
+        e.preventDefault();
+        for (let i = 0; i < text.length && idx + i < otpInputs.length; i++) {
+          otpInputs[idx + i].value = text[i];
+        }
+      });
+    });
+  </script>
+</body>
+</html>

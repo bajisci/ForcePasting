@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "ForcePaste",
+  "version": "1.0.0",
+  "description": "Allows pasting text into fields that normally block it.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "forcepaste@local.extension",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "clipboardRead",
+    "activeTab"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "action": {
+    "default_title": "ForcePaste",
+    "default_icon": "icons/icon.svg",
+    "default_popup": "popup.html"
+  },
+  "commands": {
+    "force-paste": {
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
+      "description": "Force paste clipboard text into the focused field"
+    }
+  }
+}

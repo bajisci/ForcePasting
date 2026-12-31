@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ForcePaste</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <img src="icons/icon.svg" alt="" class="logo" width="22" height="22">
+    <span class="title">ForcePaste</span>
+    <span id="statusPill" class="pill pill-on">Active</span>
+  </header>
+
+  <main class="controls">
+    <label class="row" for="globalToggle">
+      <span class="label-group">
+        <span class="label-main">Unblock pasting</span>
+        <span class="label-sub">Allow paste in blocked fields</span>
+      </span>
+      <input type="checkbox" id="globalToggle" class="switch" checked>
+    </label>
+
+    <label class="row" id="siteRow" for="siteToggle">
+      <span class="label-group">
+        <span class="label-main">Enable on this site</span>
+        <span id="siteHost" class="label-sub">—</span>
+      </span>
+      <input type="checkbox" id="siteToggle" class="switch" checked>
+    </label>
+
+    <button type="button" id="forcePasteBtn" class="btn">
+      Force Paste into Focused Field
+    </button>
+    <p id="feedback" class="feedback" aria-live="polite"></p>
+  </main>
+
+  <footer class="footer">
+    <span>Shortcut: <kbd>Alt+Shift+V</kbd></span>
+    <span>Right-click &rarr; Force Paste</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff6b35"/>
+      <stop offset="100%" stop-color="#d9381e"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#bg)"/>
+  <!-- Clipboard body -->
+  <rect x="17" y="16" width="30" height="36" rx="4" fill="#ffffff"/>
+  <!-- Clipboard clip -->
+  <rect x="24" y="11" width="16" height="9" rx="3" fill="#ffe1d6" stroke="#d9381e" stroke-width="2"/>
+  <circle cx="32" cy="15.5" r="1.5" fill="#d9381e"/>
+  <!-- Text lines / paste arrow -->
+  <path d="M24 31h16M24 38h11" stroke="#d9381e" stroke-width="3" stroke-linecap="round"/>
+  <path d="M36 42l5-5-5-5" fill="none" stroke="#ff6b35" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
